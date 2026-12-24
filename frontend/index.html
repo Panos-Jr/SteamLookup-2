@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' ws: wails:">
+<title>SteamLookup</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div class="searchbar">
+      <input id="q" type="search" placeholder="Game name, app ID or Steam link" aria-label="Search for a game" autocomplete="off" spellcheck="false">
+      <button id="gear" class="icon" title="Settings" aria-label="Settings"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h8M15 5h2M3 10h2M9 10h8M3 15h8M15 15h2"/><circle cx="13" cy="5" r="2"/><circle cx="7" cy="10" r="2"/><circle cx="13" cy="15" r="2"/></svg></button>
+    </div>
+    <nav id="tabs" role="tablist" aria-label="Lists">
+      <button role="tab" data-view="browse">Store</button>
+      <button role="tab" data-view="denuvo">Denuvo list</button>
+      <button role="tab" data-view="installed">Installed</button>
+      <button role="tab" data-view="saves">Saves</button>
+      <button role="tab" data-view="tools">Tools</button>
+    </nav>
+    <div id="tools"></div>
+    <div id="status" role="status" aria-live="polite"></div>
+    <div id="list" tabindex="-1"></div>
+  </aside>
+  <main id="detail" tabindex="-1"></main>
+</div>
+<dialog id="settings">
+  <form method="dialog" id="sform">
+    <h2>Settings</h2>
+    <label for="sdir">Steam folder</label>
+    <div class="row"><input id="sdir" placeholder="Found automatically" spellcheck="false"><button type="button" id="pick">Browse…</button></div>
+    <p class="hint" id="sfound"></p>
+    <label for="hkey" style="display:block;margin-top:14px">Hubcap API key</label>
+    <input id="hkey" type="password" placeholder="Optional, for applying manifests (smm_…)" spellcheck="false" autocomplete="off" style="width:100%">
+    <p class="hint">Used for “Apply Hubcap manifest”. Get one or check your limits at <button type="button" class="link" id="getkey">hubcapmanifest.com/api-keys/stats</button>.</p>
+    <label for="atool" style="display:block;margin-top:10px">Manifest tool</label>
+    <select id="atool" style="width:100%">
+      <option value="SteamTools">SteamTools</option>
+      <option value="OpenSteamTool">OpenSteamTool</option>
+    </select>
+    <p class="err" id="serr" role="alert"></p>
+    <div class="row" style="margin-top:18px"><button type="button" id="restart">Restart Steam</button><button type="button" id="quit">Quit SteamLookup</button></div>
+    <div class="row spread"><button type="button" id="clear">Clear downloaded data</button>
+    <span class="row"><button type="button" id="scancel">Cancel</button><button type="submit" class="primary">Save settings</button></span></div>
+    <p class="hint" id="ver"></p>
+  </form>
+</dialog>
+<dialog id="exedlg">
+  <h2>Choose the game's executable</h2>
+  <p class="hint" style="margin-top:0">SteamLookup found more than one program in the game folder. Pick the one that starts the game.</p>
+  <div id="exelist" class="exe-list"></div>
+  <div class="row spread"><span></span><button type="button" onclick="this.closest('dialog').close()">Cancel</button></div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>
