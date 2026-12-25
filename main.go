@@ -211,7 +211,7 @@ func main() {
 		Windows: &windows.Options{Theme: windows.SystemDefault, WebviewUserDataPath: filepath.Join(cache, "SteamLookup2", "webview")},
 		Bind:    []any{app},
 	})
-	sources.CloseBrowserPool()
+	// sources.CloseBrowserPool()
 	if err != nil {
 		log.Fatal(err)
 	}
