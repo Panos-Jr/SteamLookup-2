@@ -30,8 +30,6 @@ OST bypass and CloudRedirect need a few binaries that are not part of the
 source tree. Put an `assets` folder **next to `SteamLookup.exe`** (so
 `dist\assets\` alongside `dist\SteamLookup.exe`), containing:
 
-- `dwmapi.dll` — OST bypass proxy
-- `steam_handler.exe` — OST bypass handler
 - `cloud_redirect.dll` — CloudRedirect DLL
 - `CloudRedirect.exe` — CloudRedirect launcher
 
