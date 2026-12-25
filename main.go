@@ -46,10 +46,14 @@ type App struct {
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	a.c.Emit = func(ev string, d any) { runtime.EventsEmit(ctx, ev, d) }
-	if runtime.InitializeNotifications(ctx) == nil {
+	if err := runtime.InitializeNotifications(ctx); err != nil {
+		log.Printf("SteamLookup: Windows notifications could not be initialised: %v", err)
+	} else {
 		var n atomic.Int64
 		a.c.Notify = func(title, text string) {
-			_ = runtime.SendNotification(ctx, runtime.NotificationOptions{ID: fmt.Sprint("saves-", n.Add(1)), Title: title, Body: text})
+			if err := runtime.SendNotification(ctx, runtime.NotificationOptions{ID: fmt.Sprint("steamlookup-", n.Add(1)), Title: title, Body: text}); err != nil {
+				log.Printf("SteamLookup: notification could not be sent: %v", err)
+			}
 		}
 		runtime.OnNotificationResponse(ctx, func(runtime.NotificationResult) { a.show() })
 	}
@@ -94,7 +98,7 @@ func (a *App) beforeClose(ctx context.Context) bool {
 		return false
 	}
 	runtime.WindowHide(ctx)
-	if !a.told.Swap(true) {
+	if a.c.Settings().BackgroundNotification && !a.told.Swap(true) {
 		a.c.Notify("SteamLookup is still running", "It backs up saves after you play. Start it again to see the window, or quit it in Settings.")
 	}
 	return true
