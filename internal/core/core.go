@@ -30,6 +30,8 @@ type Settings struct {
 	ApplyTool string `json:"applyTool,omitempty"`
 	// Keep running without a window so that saves are backed up after playing.
 	Background bool `json:"background"`
+	// Show a Windows notification when the window is hidden in background mode.
+	BackgroundNotification bool `json:"backgroundNotification"`
 	// Start that way together with Windows.
 	Startup bool `json:"startup"`
 }
@@ -61,6 +63,16 @@ func New(cfgDir, cacheDir string) *Core {
 	c := &Core{Emit: func(string, any) {}, net: n, eng: drm.NewEngine(n), cfg: filepath.Join(cfgDir, "settings.json")}
 	if b, err := os.ReadFile(c.cfg); err == nil {
 		_ = json.Unmarshal(b, &c.set)
+		// Preserve the default-on behaviour for existing installations that
+		// predate this setting. An explicit false remains respected.
+		var saved map[string]json.RawMessage
+		if json.Unmarshal(b, &saved) == nil {
+			if _, exists := saved["backgroundNotification"]; !exists {
+				c.set.BackgroundNotification = true
+			}
+		}
+	} else {
+		c.set.BackgroundNotification = true
 	}
 	if c.set.HubcapKey == "" {
 		c.set.HubcapKey = hubcap.LoadKey()
