@@ -85,6 +85,14 @@ func main() {
 			arg(0, &id)
 			arg(1, &f)
 			c.Lookup(id, f)
+		case "SearchWiki":
+			var term string
+			arg(0, &term)
+			out, err = c.SearchWiki(term)
+		case "LookupWiki":
+			var page string
+			arg(0, &page)
+			c.LookupWiki(page)
 		case "DenuvoList":
 			out = c.DenuvoList()
 		case "Installed":

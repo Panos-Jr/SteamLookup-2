@@ -141,6 +141,16 @@ Checks the list of download sites the original SteamLookup knew about for
 the game's name, and opens the match. Sites that use a Cloudflare challenge
 are shown as "Couldn't check" rather than "Not found".
 
+The site list lives in `internal/sources/sites.json`, which is built into
+the program. To change a site without rebuilding, put a `sites.json` with
+the same shape next to `SteamLookup.exe`, or at
+`%AppData%\SteamLookup2\sites.json`; the one next to the exe wins, then the
+one in AppData, then the built-in list. The file is a JSON array of
+`{ "name", "url", "queryUrl", "kind", "selenium" }` objects. Set
+`"kind": "gog"` on a site that uses the JSON catalogue instead of the search
+page. A damaged override is ignored (and logged) rather than breaking the
+list; a damaged built-in file is logged and leaves the list empty.
+
 ## Layout
 
 - `main.go` — Windows window and what the interface may call

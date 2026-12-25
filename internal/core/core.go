@@ -333,3 +333,28 @@ func (c *Core) SaveSettings(s Settings) error {
 
 // ClearCache forgets all downloaded data.
 func (c *Core) ClearCache() { c.net.Clear() }
+
+// SearchWiki searches PCGamingWiki by game name.
+func (c *Core) SearchWiki(term string) ([]steam.WikiHit, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	return steam.SearchWiki(ctx, c.net, term)
+}
+
+// LookupWiki starts a DRM check for a PCGamingWiki page. It is used for games
+// that are not on Steam. Progress arrives as "report" events, same as Lookup.
+func (c *Core) LookupWiki(page string) {
+	ctx, cancel := context.WithCancel(context.Background())
+	c.mu.Lock()
+	if c.cancel != nil {
+		c.cancel()
+	}
+	c.cancel = cancel
+	c.mu.Unlock()
+	go func() {
+		defer cancel()
+		c.eng.LookupWiki(ctx, page, func(r drm.Report) {
+			c.Emit("report", r)
+		})
+	}()
+}

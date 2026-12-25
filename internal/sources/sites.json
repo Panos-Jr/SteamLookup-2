@@ -1,0 +1,27 @@
+[
+  {"name": "GOG Revived ⭐", "url": "https://gog-rev.com/", "queryUrl": "https://gog-rev.com/search/?q=", "kind": "gog"},
+  {"name": "Online-Fix ⭐", "url": "https://online-fix.me", "queryUrl": "https://online-fix.me/index.php?do=search&subaction=search&story=", "selenium": true},
+  {"name": "SteamRIP ⭐", "url": "https://steamrip.com", "queryUrl": "https://steamrip.com/?s=", "selenium": true},
+  {"name": "FitGirl Repacks ⭐", "url": "https://fitgirl-repacks.site", "queryUrl": "https://fitgirl-repacks.site/?s="},
+  {"name": "Dodi Repacks ⭐", "url": "https://dodi-repacks.site", "queryUrl": "https://dodi-repacks.site/?s=", "selenium": true},
+  {"name": "Vimm's Lair ⭐", "url": "https://vimm.net", "queryUrl": "https://vimm.net/vault/?p=list&q="},
+
+  {"name": "ElEnemigos", "url": "https://elenemigos.com", "queryUrl": "https://elenemigos.com/?g_name="},
+  {"name": "GameDrive", "url": "https://gamedrive.org", "queryUrl": "https://gamedrive.org/?s="},
+  {"name": "GAMESPACK", "url": "https://gamespack.net", "queryUrl": "https://gamespack.net/?s="},
+  {"name": "GLOAD", "url": "https://gload.to", "queryUrl": "https://gload.to/?s="},
+  {"name": "Games 4 U", "url": "https://g4u.to", "queryUrl": "https://g4u.to/en/search/"},
+  {"name": "Games4U", "url": "https://games4u.org", "queryUrl": "https://games4u.org/?s="},
+  {"name": "Gamdie", "url": "https://gamdie.com", "queryUrl": "https://gamdie.com/?s="},
+  {"name": "AnkerGames", "url": "https://ankergames.net", "queryUrl": "https://ankergames.net/search/"},
+  {"name": "Rom Hustler", "url": "https://romhustler.org", "queryUrl": "https://romhustler.org/roms/search?query="},
+  {"name": "Romulation", "url": "https://www.romulation.org", "queryUrl": "https://www.romulation.org/roms/search?query="},
+  {"name": "Blueroms", "url": "https://www.blueroms.ws", "queryUrl": "https://www.blueroms.ws/search?g=0&p=0&q="},
+  {"name": "Romspure", "url": "https://romspure.cc", "queryUrl": "https://romspure.cc/?s="},
+  {"name": "Nxbrew", "url": "https://nxbrew.net", "queryUrl": "https://nxbrew.net/?s="},
+  {"name": "EpicRoms", "url": "https://epicroms.net", "queryUrl": "https://epicroms.net/?s="},
+  {"name": "Abandonware Games", "url": "https://abandonwaregames.net", "queryUrl": "https://abandonwaregames.net/search.php?q="},
+  {"name": "My Abandonware", "url": "https://www.myabandonware.com", "queryUrl": "https://www.myabandonware.com/search/q/"},
+  {"name": "Old Games Download", "url": "https://oldgamesdownload.com", "queryUrl": "https://oldgamesdownload.com/search/?s="},
+  {"name": "Old-Games.RU", "url": "https://www.old-games.ru", "queryUrl": "https://www.old-games.ru/catalog/?gamename="}
+]

@@ -64,8 +64,10 @@ func plain(s string) string {
 }
 
 // readNotice interprets one sentence. Evidence is only produced for statements
-// about the Steam version or about the game as a whole.
-func readNotice(s, url string) (ev []Evidence, n *Notice) {
+// about the Steam version or about the game as a whole. generic is true when
+// the page is for a game that has no Steam release, in which case notes about
+// any store count.
+func readNotice(s, url string, generic bool) (ev []Evidence, n *Notice) {
 	text := reCite.ReplaceAllString(strings.TrimSpace(s), "")
 	shown := plain(text)
 	marked := strings.ContainsAny(text, tplActive+tplRemoved)
@@ -74,7 +76,7 @@ func readNotice(s, url string) (ev []Evidence, n *Notice) {
 	}
 	date := findDate(shown)
 	n = &Notice{Text: clip(shown, 260), Kind: "info", Date: date, URL: url}
-	elsewhere := reOtherVer.MatchString(shown) && !regexp.MustCompile(`(?i)\bsteam\b`).MatchString(shown) && !reAllVers.MatchString(shown)
+	elsewhere := !generic && reOtherVer.MatchString(shown) && !regexp.MustCompile(`(?i)\bsteam\b`).MatchString(shown) && !reAllVers.MatchString(shown)
 
 	parts := []string{text}
 	if m := reReplaced.FindStringIndex(text); m != nil {

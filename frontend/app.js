@@ -35,7 +35,7 @@ const KEYPAGE = 'https://hubcapmanifest.com/api-keys/stats';
 
 /* ---- state ---- */
 const S = { view: 'browse', term: '', feed: 'topsellers', sort: '', tags: new Set(), start: 0, total: 0, busy: false, req: 0,
-  cur: 0, rep: null, denuvo: null, dfilter: 'all', lib: null, scan: new Map(), imgs: {}, saves: null, sav: null, hist: null, adding: false,
+  cur: 0, curWiki: '', rep: null, denuvo: null, dfilter: 'all', lib: null, scan: new Map(), imgs: {}, saves: null, sav: null, hist: null, adding: false,
   watch: { items: [], changes: [], library: true },
   settings: null, sources: null, sourcesBusy: false, manifest: null, toolsMsg: '', hstats: null, hstatsBusy: false,
   ostAssets: undefined, ostState: null, toolsApplying: false, applied: null, appliedBusy: 0, appliedFilter: '' };
@@ -50,38 +50,64 @@ function row(id, name, sub, badge, src, click) {
   return h('button', { class: 'item' + (src ? '' : ' noimg'), 'data-id': id, 'aria-current': String(id === S.cur), onclick: click || (() => select(id, name)) },
     src && img(src), h('span', { style: 'min-width:0' }, h('b', { title: name }, name || `App ${id}`), h('small', {}, l && h('span', { class: 'mark ' + l[1] }, l[0]), sub || '')));
 }
+function wikiRow(hit) {
+  return h('button', { class: 'item noimg', 'data-wiki': hit.title, 'aria-current': String(hit.title === S.curWiki),
+    onclick: () => selectWiki(hit) },
+    h('span', { style: 'min-width:0' },
+      h('b', { title: hit.title }, hit.title),
+      h('small', {}, hit.snippet)));
+}
+function sourcesLinkRow(term) {
+  return h('div', { style: 'padding:10px 8px 4px' },
+    h('button', { class: 'link', onclick: () => findSourcesForTerm(term) }, `Find download sources for “${term}”`));
+}
 /* Every tab keeps its own search, list position and open page. */
 const mem = {};
 function leave() {
   const b = $('#list');
-  mem[S.view] = { term: S.term, top: b.scrollTop, cur: S.cur, sav: S.sav, rep: S.rep, y: $('#detail').scrollTop, open: document.body.classList.contains('open'),
+  mem[S.view] = { term: S.term, top: b.scrollTop, cur: S.cur, curWiki: S.curWiki, sav: S.sav, rep: S.rep, y: $('#detail').scrollTop, open: document.body.classList.contains('open'),
     rows: S.view === 'browse' && !S.busy && b.querySelector('.item') ? [...b.children] : null, start: S.start, total: S.total, note: $('#status').textContent };
 }
 async function switchTo(v) {
   leave();
-  const m = mem[v] || { term: '', top: 0, cur: 0, sav: v === 'saves' ? 0 : null };
+  const m = mem[v] || { term: '', top: 0, cur: 0, curWiki: '', sav: v === 'saves' ? 0 : null };
   S.adding = false; S.term = m.term; $('#q').value = m.term;
   setView(v, m);
-  document.body.classList.toggle('open', !!m.open && !!(m.cur || m.sav));
+  document.body.classList.toggle('open', !!m.open && !!(m.cur || m.sav || m.curWiki));
   if (v === 'tools') document.body.classList.add('open');
-  S.cur = m.cur; S.sav = m.sav; S.rep = m.rep; S.hist = null;
-  if (m.cur) {
+  S.cur = m.cur; S.curWiki = m.curWiki || ''; S.sav = m.sav; S.rep = m.rep; S.hist = null;
+  if (v === 'nonsteam') {
+    if (m.curWiki) {
+      if (m.rep?.verdict?.final) draw(m.rep);
+      else if (m.rep) { draw(m.rep); if (!m.rep.sourcesOnly) api.LookupWiki(m.curWiki); }
+      else { S.rep = stubWiki(m.curWiki); draw(S.rep); api.LookupWiki(m.curWiki); }
+      if (!m.open) document.body.classList.remove('open');
+    } else welcomeWiki();
+  } else if (m.cur) {
     if (m.rep?.verdict.final) draw(m.rep); else select(m.cur, m.rep?.name);
     if (!m.open) document.body.classList.remove('open');
-  } else if (m.sav != null) { S.saves ||= await api.SavesView(); if (S.view === v) { drawTools(); drawSave(); } }
-  else await welcome();
-  if (S.view === v) { $('#detail').scrollTop = m.y || 0; document.querySelectorAll('.item').forEach(e => e.setAttribute('aria-current', String(+e.dataset.id === (S.cur || S.sav)))); }
+  } else if (m.sav != null) {
+    S.saves ||= await api.SavesView();
+    if (S.view === v) { drawTools(); drawSave(); }
+  } else await welcome();
+  if (S.view === v) {
+    $('#detail').scrollTop = m.y || 0;
+    document.querySelectorAll('.item').forEach(e => {
+      if (e.dataset.wiki) e.setAttribute('aria-current', e.dataset.wiki === S.curWiki);
+      else e.setAttribute('aria-current', String(+e.dataset.id === (S.cur || S.sav)));
+    });
+  }
 }
 function setView(v, m) {
   S.view = v; S.req++; S.busy = false;
   document.querySelectorAll('#tabs button').forEach(b => { b.setAttribute('aria-selected', b.dataset.view === v); b.tabIndex = b.dataset.view === v ? 0 : -1; });
-  $('#q').placeholder = v === 'browse' ? 'Game name, app ID or Steam link' : 'Filter this list';
+  $('#q').placeholder = v === 'nonsteam' ? 'Search PCGamingWiki by game name' : (v === 'browse' ? 'Game name, app ID or Steam link' : 'Filter this list');
   $('#list').classList.remove('stale'); drawTools();
   if (m?.rows) { S.start = m.start; S.total = m.total; $('#list').replaceChildren(...m.rows); $('#list').scrollTop = m.top; status(m.note); return; }
   const p = refresh();
   if (m?.top) Promise.resolve(p).then(() => { if (S.view === v) $('#list').scrollTop = m.top; });
 }
-function refresh() { $('#list').scrollTop = 0; return ({ browse: () => browse(true), denuvo: drawDenuvo, installed: drawInstalled, saves: drawSaves, tools: drawToolsView })[S.view](); }
+function refresh() { $('#list').scrollTop = 0; return ({ browse: () => browse(true), denuvo: drawDenuvo, installed: drawInstalled, saves: drawSaves, tools: drawToolsView, nonsteam: () => wikiSearch(true) })[S.view](); }
 
 function pick(opts, val, label, fn) {
   const s = h('select', { 'aria-label': label, onchange: e => fn(e.target.value) }, opts.map(([v, t]) => h('option', { value: v, selected: v === val }, t)));
@@ -90,6 +116,7 @@ function pick(opts, val, label, fn) {
 function drawTools() {
   const t = $('#tools');
   if (S.view === 'tools') { t.replaceChildren(); return; }
+  if (S.view === 'nonsteam') { t.replaceChildren(h('button', { class: 'primary', onclick: searchNonSteam }, 'Search')); return; }
   if (S.view === 'browse') t.replaceChildren(
     ...(S.term ? [] : [pick([['topsellers', 'Top sellers'], ['popularnew', 'New and popular'], ['comingsoon', 'Coming soon'], ['', 'All games']], S.feed, 'Which games', v => { S.feed = v; refresh(); })]),
     pick([['', 'Default order'], ['released', 'Newest first'], ['reviews', 'Best reviewed'], ['name', 'By name']], S.sort, 'Order', v => { S.sort = v; refresh(); }),
@@ -171,11 +198,98 @@ on('scan', s => {
 });
 on('tracker', () => { S.denuvo = null; if (S.view === 'denuvo') drawDenuvo(true); if (!S.cur && S.sav == null) welcome(); });
 
+/* ---- Non-Steam (PCGamingWiki) ---- */
+function searchNonSteam() {
+  const newTerm = $('#q').value.trim();
+  if (newTerm !== S.term) {
+    // A new term: clear the previous detail so old results don't linger.
+    S.curWiki = ''; S.rep = null; S.sources = null;
+    welcomeWiki();
+  }
+  S.term = newTerm;
+  $('#list').scrollTop = 0;
+  wikiSearch(true);
+}
+async function wikiSearch(reset) {
+  if (S.view !== 'nonsteam') return;
+  const term = S.term.trim();
+  if (!term) {
+    $('#list').replaceChildren();
+    status('Type a game name, then press Search');
+    if (!S.curWiki) welcomeWiki();
+    return;
+  }
+  if (reset) { $('#list').classList.add('stale'); status('Searching PCGamingWiki…'); }
+  try {
+    const hits = await api.SearchWiki(term);
+    if (S.view !== 'nonsteam') return;
+    if (hits.length === 0) {
+      $('#list').replaceChildren(h('div', { style: 'padding:8px' },
+        h('p', {}, `“${term}” was not found on PCGamingWiki, so there is no DRM information for it.`),
+        h('p', { class: 'muted', style: 'margin-top:6px' }, 'Try a shorter name, or the exact title of the game.'),
+        h('div', { style: 'margin-top:12px' }, h('button', { class: 'link', onclick: () => findSourcesForTerm(term) }, `Find download sources for “${term}”`))));
+      status(`No DRM information for “${term}”`);
+    } else {
+      $('#list').replaceChildren(...hits.map(wikiRow), sourcesLinkRow(term));
+      status(`${hits.length} ${hits.length === 1 ? 'match' : 'matches'}`);
+    }
+  } catch (e) {
+    if (S.view !== 'nonsteam') return;
+    $('#list').replaceChildren(h('div', { style: 'padding:8px' },
+      h('p', {}, 'PCGamingWiki could not be reached. ' + errText(e) + '.'),
+      h('p', { style: 'margin-top:10px' }, h('button', { onclick: () => wikiSearch(true) }, 'Try again'))));
+    status('');
+  } finally {
+    if (S.view === 'nonsteam') $('#list').classList.remove('stale');
+  }
+}
+function selectWiki(hit) {
+  if (S.curWiki !== hit.title) { S.sources = null; S.sourcesBusy = false; S.manifest = null; }
+  S.cur = 0; S.sav = null; S.curWiki = hit.title;
+  S.rep = stubWiki(hit.title);
+  document.querySelectorAll('.item').forEach(e => {
+    if (e.dataset.wiki) e.setAttribute('aria-current', e.dataset.wiki === hit.title);
+    else e.setAttribute('aria-current', false);
+  });
+  document.body.classList.add('open');
+  $('#detail').scrollTop = 0;
+  draw(S.rep);
+  api.LookupWiki(hit.title);
+}
+async function findSourcesForTerm(term) {
+  if (S.sourcesBusy) return;
+  S.cur = 0; S.sav = null; S.curWiki = term;
+  S.sources = null; S.sourcesBusy = false; S.manifest = null;
+  S.rep = {
+    appid: 0, name: term, wikiPage: term, sourcesOnly: true,
+    sources: [], info: [],
+    verdict: {
+      kind: 'none', confidence: '', final: true,
+      title: 'Download sources',
+      explain: `PCGamingWiki has no page for “${term}”, so there is no DRM verdict here. These are the download sites for that name.`,
+      active: [], removed: [], possible: [], anticheat: [], notes: []
+    }
+  };
+  document.body.classList.add('open');
+  $('#detail').scrollTop = 0;
+  draw(S.rep);
+  await checkSources(0, term);
+}
+function welcomeWiki() {
+  if (S.view !== 'nonsteam' || S.curWiki) return;
+  $('#detail').replaceChildren(h('div', { class: 'wrap welcome' },
+    h('h1', {}, 'Check a game that is not on Steam'),
+    h('p', {}, 'Type a game name in the search box, press Search, then pick the match from PCGamingWiki.'),
+    h('p', { class: 'muted', style: 'margin-top:12px' }, 'If PCGamingWiki has nothing, you can still look up download sources for that name.')));
+}
+
 /* ---- right side ---- */
-const stub = (id, name = '') => ({ appid: id, name, sources: [], verdict: { kind: 'incomplete', title: 'Checking', explain: '', active: [], removed: [], possible: [], anticheat: [], notes: [], confidence: '', final: false } });
+const stub = (id, name = '', wikiPage = '') => ({ appid: id, name, wikiPage, sources: [], verdict: { kind: 'incomplete', title: 'Checking', explain: '', active: [], removed: [], possible: [], anticheat: [], notes: [], confidence: '', final: false } });
+const stubWiki = title => stub(0, title, title);
 
 function select(id, name) {
   if (S.cur !== id) { S.sources = null; S.sourcesBusy = false; S.manifest = null; }
+  S.curWiki = '';
   S.sav = null; S.cur = id; S.rep = stub(id, name);
   document.querySelectorAll('.item').forEach(e => e.setAttribute('aria-current', +e.dataset.id === id));
   document.body.classList.add('open');
@@ -196,11 +310,19 @@ function relabel(r) {
   if (m && m.textContent !== 'Aderow') m.replaceWith(n); else if (!m) $(`.item[data-id="${r.appid}"] small`)?.prepend(n);
 }
 on('report', r => {
-  if (r.appid !== S.cur) return;
-  if (r.verdict.final) relabel(r);
-  S.rep = r; cancelAnimationFrame(frame); frame = requestAnimationFrame(() => draw(r)); // sources can land several per frame
+  if (r.wikiPage) {
+    if (r.wikiPage !== S.curWiki) return;
+  } else {
+    if (r.appid !== S.cur || S.curWiki) return;
+    if (r.verdict.final) relabel(r);
+  }
+  S.rep = r; cancelAnimationFrame(frame); frame = requestAnimationFrame(() => draw(r));
 });
-const back = () => { document.body.classList.remove('open'); $(`.item[data-id="${S.cur || S.sav}"]`)?.focus(); };
+const back = () => {
+  document.body.classList.remove('open');
+  if (S.curWiki) { $('#list .item[aria-current="true"]')?.focus(); return; }
+  $(`.item[data-id="${S.cur || S.sav}"]`)?.focus();
+};
 
 function mark(s) {
   if (s.status !== 'ok') return s.status;
@@ -317,40 +439,49 @@ async function doDeploy(id, exe) {
   if (S.view === 'tools') drawToolsView();
   else if (S.cur && S.rep) draw(S.rep);
 }
+const sourceKey = (r) => r.appid > 0 ? `a:${r.appid}` : `w:${r.wikiPage || r.name}`;
+const currentSourceKey = () => S.cur > 0 ? `a:${S.cur}` : (S.curWiki ? `w:${S.curWiki}` : '');
 function downloadsSection(r) {
-  const cur = S.sources && S.sources.appid === r.appid;
+  const key = sourceKey(r);
+  const cur = S.sources && S.sources.key === key;
   const items = cur ? S.sources.items : null;
   return [
     h('h3', {}, 'Download sources'),
     !cur && h('button', { 'data-f': 'src', disabled: S.sourcesBusy, onclick: () => checkSources(r.appid, r.name) }, S.sourcesBusy ? 'Checking…' : 'Check sources'),
     cur && S.sourcesBusy && h('p', { class: 'muted' }, 'Checking download sites…'),
-    items && items.length > 0 && h('div', { class: 'source-list' }, items.map(x => h('div', { class: 'source-row' },
-      h('span', { class: 'mark ' + sourceClass(x.status) }, sourceLabel(x.status)),
-      x.links?.length ? h('button', { class: 'link', onclick: () => openURL(x.links[0]) }, x.name) : h('span', {}, x.name),
-      h('small', { class: 'muted' }, x.error || '')
-    )))
+    items && items.length === 0 && !S.sourcesBusy && h('p', { class: 'muted' }, 'No sites are configured. Check sites.json.'),
+    items && items.length > 0 && h('div', { class: 'source-list' }, items.map(x => {
+      const grey = x.status !== 'found';
+      const open = x.url || (x.links && x.links[0]) || '';
+      return h('div', { class: 'source-row' },
+        h('span', { class: 'mark ' + sourceClass(x.status) }, sourceLabel(x.status)),
+        h('button', { class: 'link' + (grey ? ' muted' : ''), onclick: () => { if (open) openURL(open); } }, x.name),
+        h('small', { class: 'muted' }, x.error || '')
+      );
+    }))
   ];
 }
 const sourceClass = s => ({ found: 'k-drmfree', notfound: 'k-none', unknown: 'k-launcher', error: 'k-antitamper' }[s] || 'k-none');
 const sourceLabel = s => ({ found: 'Found', notfound: 'Not found', unknown: "Couldn't check", error: 'Error' }[s] || s);
 async function checkSources(id, name) {
   if (S.sourcesBusy) return;
+  const key = id > 0 ? `a:${id}` : `w:${name}`;
   S.sourcesBusy = true;
-  S.sources = { appid: id, items: null };
-  if (S.cur === id) draw(S.rep || stub(id, name));
+  S.sources = { key, items: null };
+  if (currentSourceKey() === key) draw(S.rep || stub(id, name));
   let items;
   try { items = await api.DownloadSources(id, name); }
   catch (e) { toast(errText(e)); items = []; }
   S.sourcesBusy = false;
-  if (S.cur === id) { S.sources = { appid: id, items }; draw(S.rep || stub(id, name)); }
+  if (currentSourceKey() === key) { S.sources = { key, items }; draw(S.rep || stub(id, name)); }
 }
 
 function draw(r) {
   const v = r.verdict, d = $('#detail'), y = d.scrollTop, n = { high: 3, medium: 2, low: 1 }[v.confidence] || 0, top = v.active[0];
-  const waiting = !v.final;
-  const facts = [r.developer, r.released && (r.soon ? `coming ${r.released}` : `released ${r.released}`), r.updated && `last update ${fmtDate(r.updated)}`, r.installed && 'installed on this PC', r.playtime > 0 && `${(r.playtime / 60).toFixed(1)} hours played`, `app ID ${r.appid}`].filter(Boolean);
+  const waiting = !v.final, isWiki = !!r.wikiPage, isSourcesOnly = !!r.sourcesOnly;
+  const facts = [r.developer, r.released && (r.soon ? `coming ${r.released}` : `released ${r.released}`), r.updated && `last update ${fmtDate(r.updated)}`, r.installed && 'installed on this PC', r.playtime > 0 && `${(r.playtime / 60).toFixed(1)} hours played`, r.appid > 0 && `app ID ${r.appid}`, isWiki && !isSourcesOnly && 'checked on PCGamingWiki'].filter(Boolean);
   const pic = r.header ? img(r.header) : h('div', { class: 'ph' });
-  const old = d.querySelector('.game > img'); // keep the loaded picture; redrawing would flicker
+  const old = d.querySelector('.game > img');
   const refocus = document.activeElement?.closest?.('#detail') && document.activeElement.dataset.f;
   d.replaceChildren(h('div', { class: 'wrap' },
     h('button', { id: 'back', onclick: back }, 'Back to list'),
@@ -358,11 +489,13 @@ function draw(r) {
       h('h1', {}, r.name || `App ${r.appid}`),
       h('p', { class: 'facts' }, facts.map(f => h('span', {}, f))),
       h('div', { class: 'acts' },
-        h('button', { 'data-f': 'again', disabled: waiting, onclick: () => api.Lookup(r.appid, true) }, waiting ? 'Checking…' : 'Check again'),
+        h('button', { 'data-f': 'again', disabled: waiting, onclick: () => isSourcesOnly ? findSourcesForTerm(r.name) : isWiki ? api.LookupWiki(r.wikiPage) : api.Lookup(r.appid, true) }, waiting ? 'Checking…' : 'Check again'),
         h('button', { 'data-f': 'copy', disabled: waiting, onclick: () => copy(report(r)).then(() => toast('Report copied')) }, 'Copy report'),
-        h('button', { 'data-f': 'store', onclick: () => openURL(`https://store.steampowered.com/app/${r.appid}/`) }, 'Open store page'),
-        h('button', { 'data-f': 'wiki', onclick: () => openURL(r.sources.find(s => s.id === 'wiki')?.url || `https://www.pcgamingwiki.com/api/appid.php?appid=${r.appid}`) }, 'PCGamingWiki'),
-        h('button', { 'data-f': 'watch', disabled: waiting, 'aria-pressed': String(watched(r.appid)), title: 'Get a notification when this game gains or loses Denuvo', onclick: () => toggleWatch(r) }, watched(r.appid) ? 'Watching for Denuvo' : 'Watch for Denuvo'),
+        !isWiki && h('button', { 'data-f': 'store', onclick: () => openURL(`https://store.steampowered.com/app/${r.appid}/`) }, 'Open store page'),
+        h('button', { 'data-f': 'wiki', onclick: () => openURL(isSourcesOnly
+          ? `https://www.pcgamingwiki.com/w/index.php?search=${encodeURIComponent(r.wikiPage)}`
+          : r.sources.find(s => s.id === 'wiki')?.url || (isWiki ? `https://www.pcgamingwiki.com/wiki/${encodeURIComponent(r.wikiPage.replace(/ /g, '_'))}` : `https://www.pcgamingwiki.com/api/appid.php?appid=${r.appid}`)) }, 'PCGamingWiki'),
+        !isWiki && h('button', { 'data-f': 'watch', disabled: waiting, 'aria-pressed': String(watched(r.appid)), title: 'Get a notification when this game gains or loses Denuvo', onclick: () => toggleWatch(r) }, watched(r.appid) ? 'Watching for Denuvo' : 'Watch for Denuvo'),
         r.installed && h('button', { 'data-f': 'sync', onclick: () => openSave(r.appid) }, 'Back up saves')))),
     h('section', { class: 'band k-' + v.kind, 'aria-live': 'polite' },
       h('h2', {}, v.title + (waiting && v.title === 'Checking' ? '…' : '')),
@@ -380,20 +513,22 @@ function draw(r) {
       h('td', {}, h('span', { class: 'st ' + mark(s), title: MARKTEXT[mark(s)], role: 'img', 'aria-label': MARKTEXT[mark(s)] }), s.url && s.status === 'ok' ? h('button', { class: 'link', 'data-f': s.id, onclick: () => openURL(s.url) }, s.name) : s.name),
       h('td', {}, s.status === 'pending' ? 'Checking…' : s.summary),
       h('td', {}, s.stale ? 'saved copy, ' : '', s.fetched ? ago(s.fetched) : '')))))],
-    toolsSection(r),
+    !isWiki && toolsSection(r),
     downloadsSection(r)));
   d.scrollTop = y;
   if (refocus) d.querySelector(`[data-f="${refocus}"]`)?.focus();
 }
 function report(r) {
   const v = r.verdict, L = (t, l) => l.length ? [`${t}: ${l.map(f => f.tech.name).join(', ')}`] : [];
-  return [`${r.name} (app ${r.appid})`, `${v.title}, ${v.confidence} certainty`, ...L('DRM', v.active), ...L('Removed', v.removed), ...L('Anti-cheat', v.anticheat), ...L('Possible', v.possible), ...r.sources.flatMap(s => (s.notices || []).map(n => `Notice (${s.name}): ${n.text}`)), '',
+  const head = r.sourcesOnly ? `${r.name} (download sources)` : r.wikiPage ? `${r.name} (PCGamingWiki)` : `${r.name} (app ${r.appid})`;
+  const conf = v.confidence ? `, ${v.confidence} certainty` : '';
+  return [head, `${v.title}${conf}`, ...L('DRM', v.active), ...L('Removed', v.removed), ...L('Anti-cheat', v.anticheat), ...L('Possible', v.possible), ...r.sources.flatMap(s => (s.notices || []).map(n => `Notice (${s.name}): ${n.text}`)), '',
     ...r.sources.filter(s => s.status !== 'skipped').map(s => `${s.name}: ${s.summary}`), '', `Checked ${new Date().toLocaleString('en-GB')} with SteamLookup`].join('\n');
 }
 async function welcome() {
-  if (S.cur || S.sav != null || S.view === 'tools') return;
+  if (S.cur || S.sav != null || S.view === 'tools' || S.view === 'nonsteam') return;
   const l = S.denuvo ||= await api.DenuvoList();
-  if (S.cur || S.sav != null || S.view === 'tools') return;
+  if (S.cur || S.sav != null || S.view === 'tools' || S.view === 'nonsteam') return;
   const top = [...l.items].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);
   const line = (i, label, cls, date) => h('button', { class: 'chg', onclick: () => select(i.appid, i.name) }, h('span', { class: 'mark ' + cls }, label), h('b', {}, i.name), h('span', { class: 'muted' }, fmtDate(date)));
   $('#detail').replaceChildren(h('div', { class: 'wrap welcome' }, h('h1', {}, 'Pick a game to see its DRM'),
@@ -544,7 +679,7 @@ on('saves', v => {
 /* ---- tools page ---- */
 async function drawToolsView() {
   if (S.view !== 'tools') return;
-  S.cur = 0; S.sav = null;
+  S.cur = 0; S.curWiki = ''; S.sav = null;
   status('Tools');
   $('#list').replaceChildren();
   document.body.classList.add('open');
@@ -749,9 +884,9 @@ $('#sform').onsubmit = async e => {
 /* ---- input ---- */
 let deb;
 const runSearch = () => { const t = $('#q').value.trim(); if (t === S.term) return; const f = !t !== !S.term; S.term = t; if (f) drawTools(); refresh(); };
-$('#q').oninput = () => { clearTimeout(deb); deb = setTimeout(runSearch, S.view === 'browse' ? 220 : 40); };
-$('#q').onkeydown = e => { if (e.key === 'Enter') { clearTimeout(deb); runSearch(); } if (e.key === 'ArrowDown') { e.preventDefault(); $('.item')?.focus(); }
-  if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.stopPropagation(); e.target.value = ''; clearTimeout(deb); runSearch(); } };
+$('#q').oninput = () => { if (S.view === 'nonsteam') return; clearTimeout(deb); deb = setTimeout(runSearch, S.view === 'browse' ? 220 : 40); };
+$('#q').onkeydown = e => { if (e.key === 'Enter') { clearTimeout(deb); if (S.view === 'nonsteam') searchNonSteam(); else runSearch(); } if (e.key === 'ArrowDown') { e.preventDefault(); $('.item')?.focus(); }
+  if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.stopPropagation(); e.target.value = ''; clearTimeout(deb); if (S.view !== 'nonsteam') runSearch(); } };
 $('#tabs').onclick = e => { const v = e.target.dataset.view; if (v && v !== S.view) switchTo(v); };
 $('#tabs').onkeydown = e => {
   const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return;
@@ -766,7 +901,7 @@ $('#list').onkeydown = e => {
 addEventListener('keydown', e => {
   if ((e.ctrlKey && (e.key === 'k' || e.key === 'f'))) { e.preventDefault(); document.body.classList.remove('open'); $('#q').focus(); $('#q').select(); }
   if (e.key === 'Escape' && document.body.classList.contains('open') && innerWidth <= 820 && !$('#settings').open && !$('#exedlg').open) back();
-  if (e.key === 'F5') { e.preventDefault(); if (S.sav != null) api.SaveCheck(S.sav); else if (S.cur) api.Lookup(S.cur, true); }
+  if (e.key === 'F5') { e.preventDefault(); if (S.sav != null) api.SaveCheck(S.sav); else if (S.curWiki) api.LookupWiki(S.curWiki); else if (S.cur) api.Lookup(S.cur, true); }
 });
 if (native) api.NewerVersion().then(v => { if (v) { $('#ver').after(h('p', { class: 'hint' }, h('button', { type: 'button', class: 'link', onclick: () => openURL('https://github.com/Panos-Jr/SteamLookup/releases') }, `Version ${v} is available`))); toast(`Version ${v} is available, see Settings`); } });
 if (native) api.Version().then(v => { $('#ver').textContent = 'SteamLookup ' + v; });

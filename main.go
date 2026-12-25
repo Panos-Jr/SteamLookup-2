@@ -109,6 +109,8 @@ func (a *App) Quit() {
 func (a *App) Version() string                                 { return version }
 func (a *App) Search(q steam.Query) (core.SearchResult, error) { return a.c.Search(q) }
 func (a *App) Lookup(appid int, force bool)                    { a.c.Lookup(appid, force) }
+func (a *App) SearchWiki(term string) ([]steam.WikiHit, error) { return a.c.SearchWiki(term) }
+func (a *App) LookupWiki(page string)                           { a.c.LookupWiki(page) }
 func (a *App) DenuvoList() core.TrackerView                    { return a.c.DenuvoList() }
 func (a *App) Installed() core.Library                         { return a.c.Installed() }
 func (a *App) ScanInstalled()                                  { a.c.ScanInstalled() }
@@ -209,6 +211,7 @@ func main() {
 		Windows: &windows.Options{Theme: windows.SystemDefault, WebviewUserDataPath: filepath.Join(cache, "SteamLookup2", "webview")},
 		Bind:    []any{app},
 	})
+	sources.CloseBrowserPool()
 	if err != nil {
 		log.Fatal(err)
 	}

@@ -126,12 +126,13 @@ type wikiFacts struct {
 	free     bool
 	steam    bool
 	hasSteam bool
+	generic  bool // true: parse for a game that has no Steam release
 }
 
 // read takes one line of notes and files what it says.
 func (w *wikiFacts) read(line, url string) {
 	for _, s := range sentences(line) {
-		ev, n := readNotice(s, url)
+		ev, n := readNotice(s, url, w.generic)
 		for _, e := range ev {
 			w.add(e)
 		}
@@ -207,8 +208,22 @@ func expand(s string) string {
 	return steam.Strip(reQuotes.ReplaceAllString(s, ""))
 }
 
+// parseWiki reads a PCGamingWiki page for a Steam release: it only looks at
+// the Steam availability row and treats DRM notes about other stores as
+// informational.
 func parseWiki(text, page, url string) wikiFacts {
-	var w wikiFacts
+	return parseWikiInternal(text, page, url, false)
+}
+
+// parseWikiGeneric reads a page for a game that is not on Steam. Every
+// availability row counts, DRM notes about any store are evidence, and the
+// "Steam DRM" detection is skipped because there is no Steam release.
+func parseWikiGeneric(text, page, url string) wikiFacts {
+	return parseWikiInternal(text, page, url, true)
+}
+
+func parseWikiInternal(text, page, url string, generic bool) wikiFacts {
+	w := wikiFacts{generic: generic}
 	text = reComment.ReplaceAllString(text, "")
 	limit := false
 
@@ -220,28 +235,35 @@ func parseWiki(text, page, url string) wikiFacts {
 			if h := reHeading.FindStringIndex(below); h != nil {
 				below = below[:h[0]]
 			}
-			// Other rows describe the Epic, retail, etc. releases.
 			walk(table, func(t template) {
-				if t.name != "availability/row" || !strings.EqualFold(t.arg(1), "steam") {
+				if t.name != "availability/row" {
 					return
 				}
-				w.hasSteam = true
+				isSteam := strings.EqualFold(t.arg(1), "steam")
+				if !generic && !isSteam {
+					return // other rows describe the Epic, retail, etc. releases
+				}
+				if isSteam {
+					w.hasSteam = true
+				}
 				for _, d := range strings.FieldsFunc(strings.ToLower(t.arg(3)), func(r rune) bool { return r == ',' || r == '/' || r == ';' }) {
 					switch d = strings.TrimSpace(d); {
 					case strings.HasPrefix(d, "drm-free"), strings.HasPrefix(d, "drm free"):
 						w.free = true
 					case d == "steam":
-						w.steam = true
+						if !generic {
+							w.steam = true
+						}
 					case strings.Contains(d, "limit"):
 						limit = true
 					case d == "always online" || d == "always-online":
-						w.add(Evidence{Tech: techByID("online"), State: Present, Detail: "PCGamingWiki marks the Steam version as always online.", URL: url})
+						w.add(Evidence{Tech: techByID("online"), State: Present, Detail: "PCGamingWiki marks the game as always online.", URL: url})
 					}
 				}
 				notes := t.arg(4)
 				for _, l := range strings.Split(reTicks.ReplaceAllString(notes, "\n"), "\n") {
 					x := expand(l)
-					if strings.Contains(strings.ToLower(x), "steam stub") {
+					if isSteam && strings.Contains(strings.ToLower(x), "steam stub") {
 						w.steam = true
 					}
 					w.read(x, url)
@@ -251,7 +273,7 @@ func parseWiki(text, page, url string) wikiFacts {
 			for _, l := range strings.Split(reTicks.ReplaceAllString(below, "\n"), "\n") {
 				x := expand(l)
 				w.read(x, url)
-				if !reOtherVer.MatchString(plain(x)) || reAllVers.MatchString(plain(x)) {
+				if generic || !reOtherVer.MatchString(plain(x)) || reAllVers.MatchString(plain(x)) {
 					walk(l, w.offline(url))
 				}
 			}

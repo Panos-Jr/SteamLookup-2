@@ -20,6 +20,7 @@ import (
 )
 
 // Report is the complete, incrementally updated answer for one game.
+// Report is the complete, incrementally updated answer for one game.
 type Report struct {
 	AppID     int            `json:"appid"`
 	Seq       int            `json:"seq"`
@@ -35,6 +36,7 @@ type Report struct {
 	Playtime  int            `json:"playtime"` // minutes, -1 when unknown
 	Updated   string         `json:"updated"`  // last public build
 	Installed bool           `json:"installed"`
+	WikiPage  string         `json:"wikiPage,omitempty"` // set for a PCGamingWiki-only lookup
 	Sources   []SourceResult `json:"sources"`
 	Verdict   Verdict        `json:"verdict"`
 	Millis    int64          `json:"ms"`

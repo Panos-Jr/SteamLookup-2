@@ -241,7 +241,7 @@ func TestNotices(t *testing.T) {
 		"DRM-free when launched directly from executable.":                                "info|",
 		"Anniversary Edition also available.":                                             "",
 	} {
-		ev, n := readNotice(in, "u")
+		ev, n := readNotice(in, "u", false)
 		got := ""
 		if n != nil {
 			got = n.Kind + "|"
