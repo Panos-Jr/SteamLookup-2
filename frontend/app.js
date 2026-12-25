@@ -616,6 +616,7 @@ async function saveHome() {
       : h('div', {}, h('p', { class: 'muted', style: 'margin-bottom:10px' }, 'Google may say the app is not verified. If so, choose Advanced, then Go to SteamLookup, and leave the Drive permission ticked.'), signButton()),
     h('h3', {}, 'After playing'),
     sw(set.background, 'Keep running when I close the window', 'Then saves are backed up as soon as you stop playing. Otherwise that happens the next time you start SteamLookup.', x => put({ background: x, startup: x && set.startup })),
+    sw(set.backgroundNotification !== false, 'Show a notification when running in the background', 'Let me know when the window is hidden and SteamLookup keeps running.', x => put({ backgroundNotification: x })),
     sw(set.startup, 'Start with Windows, without a window', null, x => put({ startup: x }), !set.background),
     h('h3', {}, 'Games'),
     h('p', { class: 'muted' }, v.games.length ? 'Choose a game on the left to see its backups.' : 'Use “Add a game” on the left to pick an installed game.')));
