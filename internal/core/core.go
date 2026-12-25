@@ -16,6 +16,7 @@ import (
 	"steamlookup/internal/hubcap"
 	"steamlookup/internal/local"
 	"steamlookup/internal/netx"
+	"steamlookup/internal/ost"
 	"steamlookup/internal/saves"
 	"steamlookup/internal/steam"
 )
@@ -30,8 +31,13 @@ type Settings struct {
 	ApplyTool string `json:"applyTool,omitempty"`
 	// Keep running without a window so that saves are backed up after playing.
 	Background bool `json:"background"`
+	// Show a Windows notification when the window is hidden in background mode.
+	BackgroundNotification bool `json:"backgroundNotification"`
 	// Start that way together with Windows.
 	Startup bool `json:"startup"`
+
+	// Show notifications when the OST bypass handles an installed game.
+	OSTBypassNotifications bool `json:"ostBypassNotifications"`
 }
 
 // Core is the application state.
@@ -59,8 +65,25 @@ func New(cfgDir, cacheDir string) *Core {
 	_ = os.MkdirAll(cfgDir, 0o755)
 	n := netx.New(cacheDir)
 	c := &Core{Emit: func(string, any) {}, net: n, eng: drm.NewEngine(n), cfg: filepath.Join(cfgDir, "settings.json")}
+	c.set.OSTBypassNotifications = true
+	c.set.Background = true
+	c.set.BackgroundNotification = true
 	if b, err := os.ReadFile(c.cfg); err == nil {
 		_ = json.Unmarshal(b, &c.set)
+		// Preserve the default-on behaviour for existing installations that
+		// predate this setting. An explicit false remains respected.
+		var saved map[string]json.RawMessage
+		if json.Unmarshal(b, &saved) == nil {
+			if _, exists := saved["backgroundNotification"]; !exists {
+				c.set.BackgroundNotification = true
+			}
+
+			if _, exists := saved["ostBypassNotifications"]; !exists {
+    			c.set.OSTBypassNotifications = true
+			}
+		}
+	} else {
+		c.set.BackgroundNotification = true
 	}
 	if c.set.HubcapKey == "" {
 		c.set.HubcapKey = hubcap.LoadKey()
@@ -80,6 +103,21 @@ func (c *Core) Start(ctx context.Context) {
 	go c.net.Prune()
 	c.startSaves(ctx)
 	c.startWatch(ctx)
+
+	// Connect OST watcher notifications to the application's notification
+	// handler, then start watching registered game executables.
+	ost.WatcherNotify = func(title, text string) {
+		if !c.Settings().OSTBypassNotifications {
+			return
+		}
+
+		if c.Notify != nil {
+			c.Notify(title, text)
+		}
+	}	
+	steamRoot := local.SteamDir(c.Settings().SteamDir)
+	ost.StartWatcher(ctx, steamRoot)
+
 	go func() {
 		t := time.NewTicker(3 * time.Hour)
 		defer t.Stop()
