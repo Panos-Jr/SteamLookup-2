@@ -7,7 +7,6 @@ import (
 	"context"
 	"embed"
 	"encoding/json"
-	"fmt"
 	"io/fs"
 	"log"
 	"os"
@@ -46,13 +45,7 @@ type App struct {
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	a.c.Emit = func(ev string, d any) { runtime.EventsEmit(ctx, ev, d) }
-	if runtime.InitializeNotifications(ctx) == nil {
-		var n atomic.Int64
-		a.c.Notify = func(title, text string) {
-			_ = runtime.SendNotification(ctx, runtime.NotificationOptions{ID: fmt.Sprint("saves-", n.Add(1)), Title: title, Body: text})
-		}
-		runtime.OnNotificationResponse(ctx, func(runtime.NotificationResult) { a.show() })
-	}
+	a.c.Notify = startNotifier(ctx, filepath.Join(filepath.Dir(a.window), "notifications.log"), a.show)
 }
 
 func (a *App) show() {
@@ -89,17 +82,35 @@ func loadWindow(file string) windowState {
 
 // beforeClose keeps the program running without a window when that is wanted.
 func (a *App) beforeClose(ctx context.Context) bool {
-	a.keepWindow(ctx)
-	if a.quit.Load() || !a.c.Settings().Background {
-		return false
-	}
-	runtime.WindowHide(ctx)
-	if !a.told.Swap(true) {
-		a.c.Notify("SteamLookup is still running", "It backs up saves after you play. Start it again to see the window, or quit it in Settings.")
-	}
-	return true
-}
+    a.keepWindow(ctx)
 
+    if a.quit.Load() || !a.c.Settings().Background {
+        return false
+    }
+
+    settings := a.c.Settings()
+
+    if settings.BackgroundNotification && !a.told.Swap(true) {
+        if a.c.Notify != nil {
+            log.Println("SteamLookup: sending background notification")
+            a.c.Notify(
+                "SteamLookup is still running",
+                "It backs up saves after you play. Start it again to see the window, or quit it in Settings.",
+            )
+        } else {
+            log.Println("SteamLookup: background notification skipped; notification system is not initialised")
+        }
+    } else {
+        log.Printf(
+            "SteamLookup: background notification skipped (enabled=%t, alreadySent=%t)",
+            settings.BackgroundNotification,
+            a.told.Load(),
+        )
+    }
+
+    runtime.WindowHide(ctx)
+    return true
+}
 // Quit ends the program even when it is set to keep running.
 func (a *App) Quit() {
 	a.quit.Store(true)
