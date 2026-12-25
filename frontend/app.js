@@ -797,10 +797,7 @@ function renderTools() {
     h('h3', {}, 'CloudRedirect'),
     h('div', { class: 'acts' },
       h('button', { onclick: e => runTool(e.currentTarget, () => api.CloudRedirectInstall()) }, 'Install CloudRedirect'),
-      h('button', { onclick: e => runTool(e.currentTarget, () => api.CloudRedirectRemove()) }, 'Remove CloudRedirect')),
-    h('h3', {}, 'OST bypass assets'),
-    h('p', { class: 'muted' }, `Proxy: ${a.proxyOk ? 'found' : 'missing'} · Handler: ${a.handlerOk ? 'found' : 'missing'} · Folder: ${a.dir || 'not found'}`),
-    h('p', { class: 'hint' }, 'Place dwmapi.dll, steam_handler.exe, cloud_redirect.dll and CloudRedirect.exe in the assets folder next to SteamLookup.exe.')));
+      h('button', { onclick: e => runTool(e.currentTarget, () => api.CloudRedirectRemove()) }, 'Remove CloudRedirect'))));
 }
 async function saveHubcapKey() {
   await saveToolSettings({ hubcapKey: ($('#tkey')?.value || '').trim() });
