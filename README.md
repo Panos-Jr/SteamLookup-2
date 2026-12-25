@@ -1,9 +1,7 @@
 # SteamLookup 2
+SteamLookup brings together live Steam game data, DRM and anti-cheat detection, and download sources, with direct links to Steam and PCGamingWiki. It also integrates the Hubcap API to simplify manifest management through SteamTools and OpenSteamTool, and backs up your game saves directly to your own Google Drive.
 
-Shows which DRM and anti-cheat a Steam game uses, and how certain that is.
-Also backs up game saves to your own Google Drive, and helps with manifest
-tools. One Windows .exe. No Python, Chrome or installer.
-
+A lightweight Windows desktop application, with no Python or Chrome dependencies.
 ## What it does
 
 - **DRM check** — asks Steam, PCGamingWiki, licence agreements, developer
