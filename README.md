@@ -123,12 +123,12 @@ be turned off and on without uninstalling, by renaming
 
 ### OST bypass
 
-Copies `dwmapi.dll` and `steam_handler.exe` next to the game's chosen
-`.exe` — the folder the game actually loads the proxy from, which is not
-always the top of the game folder. If a game has more than one executable,
-the picker shows the parent folder and full path of each candidate and
-remembers the choice. Deploy is only offered when the game's folder can be
-found (installed list → app manifest → folder name).
+SteamLookup includes its own OST bypass — no external proxy DLL, handler executable or payload required.
+
+When launching a registered game, SteamLookup temporarily disables OpenSteamTool, restarts Steam quietly and launches the game directly. Once the game closes, it restores OpenSteamTool and restarts Steam again.
+
+The process is handled automatically in the background.
+Requires that the program is still open in background when closed (enabled by default), can be disabled in `Saves` section
 
 ### CloudRedirect
 
